@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מרכז הלמידה של Linux - סימולטור ומצב קשב</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Rubik:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+    <style>
+        body {
+            font-family: 'Rubik', sans-serif;
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            transition: background-color 0.3s, font-size 0.3s;
+        }
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        
+        /* Terminal Input Styling */
+        .terminal-input-field {
+            background: transparent;
+            border: none;
+            color: #f1f5f9;
+            outline: none;
+            width: 100%;
+        }
+        
+        /* Glassmorphism panel */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* ADHD Focus Mode Classes */
+        .focus-mode-active {
+            background-color: #05070f !important;
+        }
+        .focus-mode-active .distraction {
+            display: none !important;
+        }
+        .focus-mode-active .highlight-step {
+            border: 3px solid #f59e0b !important;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+            background: rgba(245, 158, 11, 0.05) !important;
+        }
+        .focus-mode-active .key-term {
+            background-color: #f59e0b;
+            color: #000;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .focus-mode-active p, .focus-mode-active li {
+            font-size: 1.1rem !important;
+            line-height: 1.8 !important;
+        }
+        
+        /* Pulse Animation for active focus targets */
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 5px rgba(59, 130, 246, 0.5); }
+            50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.8); }
+            100% { box-shadow: 0 0 5px rgba(59, 130, 246, 0.5); }
+        }
+        .glowing-prompt {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden" id="main-body">
+
+    <!-- Header / Navbar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 z-10 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="p-2.5 bg-blue-600 rounded-lg text-white shadow-lg shadow-blue-500/20">
+                <i class="fab fa-linux text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold tracking-tight flex items-center gap-2">
+                    מרכז הלמידה של Linux
+                    <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full">מהדורה מורחבת v3.0</span>
+                </h1>
+                <p class="text-xs text-slate-400 distraction">למד, תרגל ושלוט בלינוקס בעזרת סימולטור אינטראקטיבי ומדריכים מפורטים</p>
+            </div>
+        </div>
+
+        <!-- ADHD / Focus Toggle -->
+        <div class="flex items-center gap-2 bg-slate-950 px-4 py-2 rounded-xl border border-slate-800 shrink-0">
+            <span class="text-xs font-bold text-slate-300">מצב קשב וריכוז (Focus Mode):</span>
+            <button onclick="toggleFocusMode()" id="focus-toggle-btn" class="relative inline-flex h-6 w-11 items-center rounded-full bg-slate-700 transition-colors focus:outline-none" aria-label="Toggle ADHD focus mode">
+                <span id="focus-toggle-dot" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1"></span>
+            </button>
+        </div>
+        
+        <!-- Navigation Tabs -->
+        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 flex-wrap justify-center md:flex-nowrap">
+            <button onclick="switchTab('terminal')" id="btn-tab-terminal" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 bg-blue-600 text-white">
+                <i class="fas fa-terminal text-xs"></i>
+                סימולטור וטרמינל
+            </button>
+            <button onclick="switchTab('exercises')" id="btn-tab-exercises" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all duration-200">
+                <i class="fas fa-graduation-cap text-xs"></i>
+                משימות ותרגילים 
+                <span id="badge-progress" class="bg-slate-800 text-slate-300 text-[10px] px-1.5 py-0.5 rounded-full">0/7</span>
+            </button>
+            <button onclick="switchTab('quiz')" id="btn-tab-quiz" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all duration-200">
+                <i class="fas fa-gamepad text-xs"></i>
+                בחן את עצמך (חידון)
+            </button>
+            <button onclick="switchTab('dictionary')" id="btn-tab-dictionary" class="tab-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all duration-200">
+                <i class="fas fa-book text-xs"></i>
+                מילון פקודות שלם
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Area -->
+    <main class="flex-1 flex overflow-hidden relative">
+        
+        <!-- Tab: Terminal -->
+        <div id="tab-terminal" class="tab-content flex flex-col lg:flex-row w-full h-full">
+            <!-- Sidebar / Quick Guide -->
+            <div class="w-full lg:w-1/3 bg-slate-900 border-l border-slate-800 flex flex-col h-1/2 lg:h-full overflow-y-auto p-6 distraction">
+                <h2 class="text-lg font-bold text-slate-200 mb-2 flex items-center gap-2">
+                    <i class="fas fa-lightbulb text-yellow-400 text-sm"></i>
+                    כיצד לכתוב פקודה בלינוקס?
+                </h2>
+                <div class="text-sm text-slate-400 space-y-3 mb-6 leading-relaxed">
+                    <p>פקודת לינוקס מורכבת בדרך כלל משלושה חלקים עיקריים:</p>
+                    <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 code-font text-left dir-ltr flex justify-between items-center">
+                        <span class="text-yellow-400">command</span>
+                        <span class="text-blue-400">-options</span>
+                        <span class="text-emerald-400">arguments</span>
+                    </div>
+                    <ul class="list-disc list-inside space-y-2 text-xs">
+                        <li><strong class="text-yellow-400">הפקודה (Command):</strong> הפעולה עצמה שתרצו לבצע (למשל <code class="code-font bg-slate-800 px-1 py-0.5 rounded text-slate-200">ls</code> להצגה).</li>
+                        <li><strong class="text-blue-400">אפשרויות/דגלים (Options):</strong> שינוי ההתנהגות של הפקודה, מתחיל בסימן מינוס (למשל <code class="code-font bg-slate-800 px-1 py-0.5 rounded text-slate-200">-l</code> לפירוט מורחב).</li>
+                        <li><strong class="text-emerald-400">ארגומנטים (Arguments):</strong> על מה הפקודה פועלת, כגון שם קובץ או תיקייה (למשל <code class="code-font bg-slate-800 px-1 py-0.5 rounded text-slate-200">documents</code>).</li>
+                    </ul>
+                </div>
+
+                <div class="border-t border-slate-800 pt-4 mb-4">
+                    <h3 class="text-sm font-semibold text-slate-300 mb-3">פקודות בסיסיות לניסיון מהיר</h3>
+                    <p class="text-xs text-slate-500 mb-3">לחצו על פקודה כדי להדביק אותה מיד בטרמינל:</p>
+                    <div class="space-y-2">
+                        <div onclick="quickPaste('pwd')" class="flex justify-between items-center p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500 rounded-lg cursor-pointer transition-all">
+                            <span class="code-font text-blue-400 font-bold text-xs">pwd</span>
+                            <span class="text-xs text-slate-400">איפה אני נמצא כרגע?</span>
+                        </div>
+                        <div onclick="quickPaste('ls -la')" class="flex justify-between items-center p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500 rounded-lg cursor-pointer transition-all">
+                            <span class="code-font text-blue-400 font-bold text-xs">ls -la</span>
+                            <span class="text-xs text-slate-400">הצגת כל הקבצים כולל נסתרים</span>
+                        </div>
+                        <div onclick="quickPaste('sudo adduser support')" class="flex justify-between items-center p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500 rounded-lg cursor-pointer transition-all">
+                            <span class="code-font text-blue-400 font-bold text-xs">sudo adduser support</span>
+                            <span class="text-xs text-slate-400">פתיחת משתמש חדש במערכת</span>
+                        </div>
+                        <div onclick="quickPaste('whoami')" class="flex justify-between items-center p-2.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-blue-500 rounded-lg cursor-pointer transition-all">
+                            <span class="code-font text-blue-400 font-bold text-xs">whoami</span>
+                            <span class="text-xs text-slate-400">מי המשתמש הפעיל כרגע?</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Terminal Area -->
+            <div class="flex-1 bg-slate-950 flex flex-col h-full relative border-r border-slate-800">
+                <!-- Tab title for Terminal -->
+                <div class="bg-slate-900 px-6 py-3 border-b border-slate-800 flex justify-between items-center shrink-0">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-yellow-500 inline-block"></span>
+                        <span class="w-3 h-3 rounded-full bg-green-500 inline-block"></span>
+                        <span class="text-xs code-font text-slate-400 mr-2">virtual-bash-terminal v3.0 (ADHD-friendly)</span>
+                    </div>
+                    <button onclick="clearTerminal()" class="text-slate-400 hover:text-white text-xs bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded transition-colors flex items-center gap-1.5">
+                        <i class="fas fa-trash-alt"></i>
+                        נקה מסך
+                    </button>
+                </div>
+                <!-- Shell Output -->
+                <div id="terminal-body" class="flex-1 p-6 overflow-y-auto code-font text-sm text-slate-300 dir-ltr select-text" onclick="focusTerminal()">
+                    <div class="mb-4 text-slate-500 leading-relaxed text-xs distraction">
+======================================================================
+  __      __   _                            _          _      _             
+  \ \    / /__| |__ ___  _ __  ___   _ __  | |   _  _ (_)_ _  _  _ __ __ 
+   \ \/\/ / -_) / _/ _ \| '  \/ -_) | '  \ | |__| || || | ' \/ _| ' \\ \ / 
+    \_/\_/\___|_\__\___/|_|_|_\___| |_|_|_||_____\_,_||_|_||_\__|_||_/___\ 
+                                                                          
+======================================================================
+Welcome to the interactive Linux learning terminal with User Management.
+Tip: Create users using 'sudo adduser [name]', switch users using 'su [name]'.
+                    </div>
+                    <div id="terminal-history"></div>
+                    <div class="flex items-start gap-1 text-slate-300 mt-2 p-2 rounded" id="terminal-input-row">
+                        <span class="text-emerald-400 font-bold shrink-0" id="prompt-user-host">user@linux-sim</span>:<span class="text-blue-400 font-bold shrink-0" id="terminal-path">~</span><span class="font-bold shrink-0">$</span>
+                        <input type="text" id="terminal-input" class="terminal-input-field code-font ml-1" autocomplete="off" spellcheck="false" autofocus>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Exercises -->
+        <div id="tab-exercises" class="tab-content hidden w-full h-full flex flex-col md:flex-row">
+            <!-- Sidebar for Challenge List -->
+            <div class="w-full md:w-80 bg-slate-900 border-l border-slate-800 overflow-y-auto p-4 flex flex-col gap-2 shrink-0">
+                <h3 class="font-bold text-slate-300 text-sm px-2 mb-2">רשימת משימות לימוד</h3>
+                
+                <!-- Challenge Items -->
+                <button onclick="loadChallenge(0)" id="challenge-item-0" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl text-right transition-all">
+                    <div>
+                        <span class="text-xs text-blue-400 block font-semibold">משימה 1</span>
+                        <span class="text-sm text-white font-medium block">איפה אני נמצא?</span>
+                    </div>
+                    <i id="challenge-status-0" class="fas fa-circle-notch text-blue-400"></i>
+                </button>
+
+                <button onclick="loadChallenge(1)" id="challenge-item-1" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-right hover:bg-slate-800/50 transition-all">
+                    <div>
+                        <span class="text-xs text-slate-400 block">משימה 2</span>
+                        <span class="text-sm text-slate-300 block">יצירת תיקיית פרויקטים</span>
+                    </div>
+                    <i id="challenge-status-1" class="far fa-circle text-slate-600"></i>
+                </button>
+
+                <button onclick="loadChallenge(2)" id="challenge-item-2" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-right hover:bg-slate-800/50 transition-all">
+                    <div>
+                        <span class="text-xs text-slate-400 block">משימה 3</span>
+                        <span class="text-sm text-slate-300 block">ניווט פנימה ויצירת קובץ</span>
+                    </div>
+                    <i id="challenge-status-2" class="far fa-circle text-slate-600"></i>
+                </button>
+
+                <button onclick="loadChallenge(3)" id="challenge-item-3" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-right hover:bg-slate-800/50 transition-all">
+                    <div>
+                        <span class="text-xs text-slate-400 block">משימה 4</span>
+                        <span class="text-sm text-slate-300 block">כתיבת תוכן לתוך קובץ</span>
+                    </div>
+                    <i id="challenge-status-3" class="far fa-circle text-slate-600"></i>
+                </button>
+
+                <button onclick="loadChallenge(4)" id="challenge-item-4" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-right hover:bg-slate-800/50 transition-all">
+                    <div>
+                        <span class="text-xs text-slate-400 block">משימה 5</span>
+                        <span class="text-sm text-slate-300 block">העברת ושינוי שם קובץ</span>
+                    </div>
+                    <i id="challenge-status-4" class="far fa-circle text-slate-600"></i>
+                </button>
+
+                <button onclick="loadChallenge(5)" id="challenge-item-5" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-right hover:bg-slate-800/50 transition-all">
+                    <div>
+                        <span class="text-xs text-slate-400 block">משימה 6</span>
+                        <span class="text-sm text-slate-300 block">ניקיון ומחיקה</span>
+                    </div>
+                    <i id="challenge-status-5" class="far fa-circle text-slate-600"></i>
+                </button>
+
+                <!-- User Management Challenge -->
+                <button onclick="loadChallenge(6)" id="challenge-item-6" class="challenge-item w-full flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-right hover:bg-slate-800/50 transition-all">
+                    <div>
+                        <span class="text-xs text-slate-400 block">משימה 7 ✨</span>
+                        <span class="text-sm text-slate-300 block">יצירת משתמש ומעבר משתמשים</span>
+                    </div>
+                    <i id="challenge-status-6" class="far fa-circle text-slate-600"></i>
+                </button>
+            </div>
+
+            <!-- Active Challenge Details & Mini Simulator -->
+            <div class="flex-1 bg-slate-950 p-6 overflow-y-auto flex flex-col gap-6" id="challenge-details-area">
+                <!-- Challenge Card -->
+                <div class="bg-gradient-to-br from-slate-900 to-slate-950 border border-slate-800 p-6 rounded-2xl relative overflow-hidden shadow-2xl highlight-step" id="challenge-main-card">
+                    <div class="absolute -top-12 -left-12 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl"></div>
+                    <div class="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <span id="challenge-badge" class="bg-blue-500/10 text-blue-400 text-xs px-3 py-1 rounded-full border border-blue-500/20 font-semibold mb-2 inline-block">משימה 1: ניווט בסיסי</span>
+                            <h2 id="challenge-title" class="text-2xl font-bold text-white mb-2">איפה אני נמצא במערכת?</h2>
+                            <p id="challenge-desc" class="text-slate-400 text-sm leading-relaxed max-w-2xl">
+                                ברוכים הבאים לעולם הלינוקס! במשימה זו נלמד כיצד לבדוק היכן אנחנו נמצאים בתוך עץ התיקיות של המערכת.
+                            </p>
+                        </div>
+                        <div class="shrink-0 flex items-center gap-3">
+                            <button onclick="toggleHint()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-all">
+                                <i class="fas fa-question-circle ml-1"></i> הצג רמז
+                            </button>
+                            <button onclick="toggleSolution()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition-all">
+                                <i class="fas fa-eye ml-1"></i> הצג פתרון מלא
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step Guidance Box -->
+                    <div class="mt-6 bg-slate-950/60 rounded-xl p-4 border border-slate-800/60">
+                        <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">שלבי ביצוע המשימה:</h4>
+                        <ol id="challenge-steps" class="list-decimal list-inside text-xs text-slate-400 space-y-2">
+                            <!-- Injected by JS -->
+                        </ol>
+                    </div>
+
+                    <!-- Hint / Solution Boxes -->
+                    <div id="hint-box" class="hidden mt-4 bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl text-xs text-amber-200">
+                        <span class="font-bold block mb-1"><i class="fas fa-lightbulb"></i> רמז:</span>
+                        <p id="hint-text"></p>
+                    </div>
+
+                    <div id="solution-box" class="hidden mt-4 bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl text-xs text-emerald-200">
+                        <span class="font-bold block mb-1"><i class="fas fa-check-circle"></i> פתרון מלא צעד אחר צעד:</span>
+                        <p id="solution-text" class="leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- Live Test Button / Success State -->
+                <div class="flex flex-col lg:flex-row items-center justify-between p-4 bg-slate-900 border border-slate-800 rounded-xl gap-4">
+                    <div class="flex items-center gap-3">
+                        <span class="p-2 bg-blue-500/10 text-blue-400 rounded-lg">
+                            <i class="fas fa-tasks"></i>
+                        </span>
+                        <div>
+                            <h4 class="text-sm font-bold text-white">סטטוס בדיקת פתרון:</h4>
+                            <p id="challenge-status-desc" class="text-xs text-slate-400">בצע את שלבי המשימה למעלה בטרמינל כדי לאמת הצלחה.</p>
+                        </div>
+                    </div>
+                    <button onclick="validateCurrentChallenge()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-6 py-3 rounded-xl shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2">
+                        <i class="fas fa-shield-alt"></i>
+                        בדוק את פתרון המשימה שלי!
+                    </button>
+                </div>
+
+                <!-- Simple Terminal Console embedded for challenges -->
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl overflow-hidden flex flex-col h-80 min-h-[250px] relative glowing-prompt" id="challenge-terminal-card">
+                    <div class="bg-slate-900 px-4 py-2 border-b border-slate-800 flex justify-between items-center shrink-0">
+                        <span class="text-xs code-font text-slate-400">טרמינל לביצוע המשימה</span>
+                        <span class="text-[10px] bg-slate-800 px-2 py-0.5 rounded text-slate-500">נתיב פעיל מסומן בכחול</span>
+                    </div>
+                    <div id="exercise-terminal-body" class="flex-1 p-4 overflow-y-auto code-font text-xs text-slate-300 dir-ltr" onclick="focusExerciseTerminal()">
+                        <div class="text-slate-500 mb-2">Virtual Terminal. Execute challenge commands here:</div>
+                        <div id="exercise-terminal-history"></div>
+                        <div class="flex items-start gap-1 text-slate-300 mt-2">
+                            <span class="text-emerald-400 font-bold shrink-0" id="exercise-prompt-user-host">user@linux-sim</span>:<span class="text-blue-400 font-bold shrink-0" id="exercise-terminal-path">~</span><span class="font-bold shrink-0">$</span>
+                            <input type="text" id="exercise-terminal-input" class="terminal-input-field code-font ml-1" autocomplete="off" spellcheck="false">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Quiz -->
+        <div id="tab-quiz" class="tab-content hidden w-full h-full flex flex-col p-6 overflow-y-auto">
+            <div class="max-w-5xl mx-auto w-full space-y-6 pb-12">
+                <div class="bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border border-blue-800 p-6 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white mb-1"><i class="fas fa-gamepad ml-2 text-indigo-400"></i> בחן את עצמך: חידון פקודות אינטראקטיבי</h2>
+                        <p class="text-xs text-slate-300">שדרג את הידע שלך עם שאלות 50/50 מהירות והשלמת פקודות מורכבות</p>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="bg-slate-950 border border-slate-800 px-4 py-2 rounded-xl text-center">
+                            <span class="text-[10px] text-slate-400 block font-semibold">נקודות 50/50</span>
+                            <span id="binary-score" class="text-lg font-bold text-blue-400">0/5</span>
+                        </div>
+                        <div class="bg-slate-950 border border-slate-800 px-4 py-2 rounded-xl text-center">
+                            <span class="text-[10px] text-slate-400 block font-semibold">נקודות השלמה</span>
+                            <span id="fill-score" class="text-lg font-bold text-emerald-400">0/5</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- 50/50 Questions Card -->
+                    <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex flex-col justify-between shadow-xl min-h-[380px]">
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full font-bold">שאלת 50 / 50</span>
+                                <span id="binary-q-num" class="text-xs text-slate-400 font-medium">שאלה 1 מתוך 5</span>
+                            </div>
+                            <h3 id="binary-question-text" class="text-base font-bold text-white mb-6 leading-relaxed">טוען שאלה...</h3>
+                        </div>
+
+                        <div>
+                            <div id="binary-options-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+                                <button onclick="answerBinary(1)" id="binary-opt-1" class="p-4 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white rounded-xl text-sm font-semibold transition-all text-right flex justify-between items-center w-full">
+                                    <span>אפשרות 1</span>
+                                    <i class="far fa-circle text-slate-600"></i>
+                                </button>
+                                <button onclick="answerBinary(2)" id="binary-opt-2" class="p-4 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white rounded-xl text-sm font-semibold transition-all text-right flex justify-between items-center w-full">
+                                    <span>אפשרות 2</span>
+                                    <i class="far fa-circle text-slate-600"></i>
+                                </button>
+                            </div>
+
+                            <div id="binary-feedback-box" class="hidden p-4 rounded-xl text-xs leading-relaxed mb-4">
+                                <span id="binary-feedback-title" class="font-bold block mb-1">כותרת פידבק</span>
+                                <p id="binary-feedback-text"></p>
+                            </div>
+
+                            <button id="btn-next-binary" onclick="nextBinary()" class="hidden w-full bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold py-3 px-4 rounded-xl transition-colors text-center justify-center items-center gap-1.5">
+                                לשאלה הבאה <i class="fas fa-chevron-left"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Fill-in-the-blank Questions Card -->
+                    <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex flex-col justify-between shadow-xl min-h-[380px]">
+                        <div>
+                            <div class="flex justify-between items-center mb-4">
+                                <span class="text-xs bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-3 py-1 rounded-full font-bold">השלמת פקודה חסרה</span>
+                                <span id="fill-q-num" class="text-xs text-slate-400 font-medium">שאלה 1 מתוך 5</span>
+                            </div>
+                            <h3 class="text-sm font-medium text-slate-300 mb-3">השלם את המקטע החסר על מנת לבצע את הפעולה:</h3>
+                            <div id="fill-question-html" class="p-4 bg-slate-950 border border-slate-800 rounded-xl mb-4 leading-relaxed">טוען שאלה...</div>
+                        </div>
+
+                        <div>
+                            <div class="flex gap-2 mb-3">
+                                <input type="text" id="fill-input" placeholder="הקלד כאן את התשובה (לדוגמה: cat)" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm code-font text-white focus:outline-none focus:border-emerald-500 transition-colors">
+                                <button onclick="checkFillAnswer()" id="btn-check-fill" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-3 rounded-xl transition-all">בצע בדיקה</button>
+                            </div>
+
+                            <div class="flex gap-2 mb-4">
+                                <button onclick="toggleFillHint()" class="text-slate-400 hover:text-white text-[11px] font-semibold flex items-center gap-1">
+                                    <i class="fas fa-lightbulb text-amber-400"></i> הצג רמז לשאלה
+                                </button>
+                                <span id="fill-hint-text" class="hidden text-[11px] text-amber-200 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">רמז...</span>
+                            </div>
+
+                            <div id="fill-feedback-box" class="hidden p-4 rounded-xl text-xs leading-relaxed mb-4">
+                                <span id="fill-feedback-title" class="font-bold block mb-1">פידבק</span>
+                                <p id="fill-feedback-text"></p>
+                            </div>
+
+                            <button id="btn-next-fill" onclick="nextFill()" class="hidden w-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold py-3 px-4 rounded-xl transition-colors text-center justify-center items-center gap-1.5">
+                                לשאלה הבאה <i class="fas fa-chevron-left"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab: Dictionary -->
+        <div id="tab-dictionary" class="tab-content hidden w-full h-full flex flex-col p-6 overflow-y-auto">
+            <div class="max-w-6xl mx-auto w-full space-y-6">
+                <!-- Search & Filters -->
+                <div class="bg-slate-900 border border-slate-800 p-6 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-4 shadow-xl">
+                    <div>
+                        <h2 class="text-2xl font-bold text-white mb-1"><i class="fas fa-book-open ml-2 text-blue-500"></i> מילון פקודות לינוקס שלם ומפורט</h2>
+                        <p class="text-xs text-slate-400">חפשו פקודות, הסברים, אפשרויות כתיבה ותרגום ישיר לעברית</p>
+                    </div>
+                    
+                    <div class="relative w-full md:w-80">
+                        <i class="fas fa-search absolute right-3.5 top-3 text-slate-500 text-sm"></i>
+                        <input type="text" id="dict-search" oninput="filterDictionary()" placeholder="חפש פקודה או תיאור בעברית..." class="w-full bg-slate-950 border border-slate-800 rounded-xl py-2.5 pr-10 pl-4 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors">
+                    </div>
+                </div>
+
+                <!-- Category Filtering Buttons -->
+                <div class="flex flex-wrap gap-2 justify-start">
+                    <button onclick="filterDictCategory('all')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition-all">הכל</button>
+                    <button onclick="filterDictCategory('navigation')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">ניווט וספריות</button>
+                    <button onclick="filterDictCategory('manipulation')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">ניהול קבצים וטקסט</button>
+                    <button onclick="filterDictCategory('system')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">מערכת ומידע</button>
+                    <button onclick="filterDictCategory('permissions')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">הרשאות ואבטחה</button>
+                    <button onclick="filterDictCategory('networking')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">רשת ואינטרנט</button>
+                    <button onclick="filterDictCategory('packages')" class="dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all">חבילות והתקנות</button>
+                </div>
+
+                <!-- Dictionary Cards Grid -->
+                <div id="dictionary-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-12">
+                    <!-- Cards will be populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Global Success Notification (Toast) -->
+    <div id="toast" class="toast fixed bottom-6 left-6 bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2 transform translate-y-24 opacity-0 transition-all duration-300 z-50">
+        <i class="fas fa-check-circle text-lg"></i>
+        <span id="toast-message" class="text-sm font-semibold">הפקודה הועתקה ללוח</span>
+    </div>
+
+    <script>
+        // State variables for the virtual file system
+        const state = {
+            user: 'user',
+            host: 'linux-sim',
+            currentPath: ['/', 'home', 'user'], // Starts inside user home
+            focusMode: false,
+            
+            // Rich Virtual File System structure (Absolute Paths based)
+            fs: {
+                type: 'dir',
+                contents: {
+                    'home': {
+                        type: 'dir',
+                        contents: {
+                            'user': {
+                                type: 'dir',
+                                contents: {
+                                    'documents': {
+                                        type: 'dir',
+                                        contents: {
+                                            'work': { type: 'dir', contents: {} },
+                                            'readme.md': { 
+                                                type: 'file', 
+                                                content: '# Linux Guide\nWelcome to your learning simulator. Try to master it!' 
+                                            }
+                                        }
+                                    },
+                                    'downloads': {
+                                        type: 'dir',
+                                        contents: {}
+                                    },
+                                    'notes.txt': {
+                                        type: 'file',
+                                        content: '1. Learn CLI commands\n2. Solve exercises\n3. Enjoy Linux!'
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    'etc': {
+                        type: 'dir',
+                        contents: {
+                            'passwd': {
+                                type: 'file',
+                                content: 'root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000:user:/home/user:/bin/bash'
+                            }
+                        }
+                    },
+                    'var': { type: 'dir', contents: {} },
+                    'bin': { type: 'dir', contents: {} }
+                }
+            },
+            
+            // Simulating Users Database
+            users: {
+                'user': { groups: ['user', 'sudo'], home: '/home/user' },
+                'root': { groups: ['root', 'sudo'], home: '/root' }
+            },
+            
+            commandHistory: [],
+            historyIndex: -1,
+            
+            // Learning Progress
+            activeChallengeIndex: 0,
+            completedChallenges: [false, false, false, false, false, false, false],
+
+            // Quiz States
+            binaryScore: 0,
+            fillScore: 0,
+            currentBinaryIndex: 0,
+            currentFillIndex: 0,
+            hasAnsweredBinary: false,
+            hasAnsweredFill: false
+        };
+
+        // Synthesizer Audio Feedback for ADHD focus enhancement
+        function playSuccessSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                // Rising major arpeggio
+                const freqs = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+                freqs.forEach((f, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.12, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.08 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.45);
+                });
+            } catch (e) {
+                console.log("AudioContext not loaded or blocked.");
+            }
+        }
+
+        function playClickSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                gain.gain.setValueAtTime(0.04, now);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } catch (e) {}
+        }
+
+        // Focus Mode controller
+        window.toggleFocusMode = function() {
+            state.focusMode = !state.focusMode;
+            const body = document.getElementById('main-body');
+            const toggleDot = document.getElementById('focus-toggle-dot');
+            const toggleBtn = document.getElementById('focus-toggle-btn');
+            
+            if (state.focusMode) {
+                body.classList.add('focus-mode-active');
+                toggleBtn.classList.remove('bg-slate-700');
+                toggleBtn.classList.add('bg-emerald-600');
+                toggleDot.classList.remove('translate-x-1');
+                toggleDot.classList.add('translate-x-6');
+                showToast('מצב קשב מופעל: רעשי רקע הוסרו, קריאה פשוטה יותר!');
+            } else {
+                body.classList.remove('focus-mode-active');
+                toggleBtn.classList.remove('bg-emerald-600');
+                toggleBtn.classList.add('bg-slate-700');
+                toggleDot.classList.remove('translate-x-6');
+                toggleDot.classList.add('translate-x-1');
+                showToast('מצב קשב כבוי');
+            }
+            playClickSound();
+        };
+
+        // Static List of Challenges
+        const challenges = [
+            {
+                title: 'איפה אני נמצא במערכת?',
+                badge: 'משימה 1: ניווט בסיסי',
+                desc: 'במשימה זו נלמד כיצד לבדוק היכן אנחנו נמצאים בתוך עץ התיקיות של המערכת, וכיצד להציג את רשימת הקבצים והתיקיות בסביבתנו.',
+                steps: [
+                    'כתבו את הפקודה <code class="code-font text-blue-400 font-bold key-term">pwd</code> (Print Working Directory) כדי לראות את נתיב העבודה הנוכחי.',
+                    'הריצו את הפקודה <code class="code-font text-blue-400 font-bold key-term">ls</code> כדי לראות את רשימת הקבצים ותיקיות הבית.'
+                ],
+                hint: 'הקלידו בדיוק "pwd" באותיות קטנות ולחצו Enter. פקודה זו מדפיסה את המיקום שלך במערכת.',
+                solution: '1. הקלידו בטרמינל: pwd ולחצו אנטר.\n2. לאחר מכן הקלידו: ls ולחצו אנטר.',
+                validate: (history, fs) => {
+                    return history.includes('pwd') && history.includes('ls');
+                }
+            },
+            {
+                title: 'יצירת תיקיית פרויקטים חדשה',
+                badge: 'משימה 2: יצירת ספריות',
+                desc: 'לינוקס מאפשרת יצירת תיקיות חדשות במהירות שיא. ניצור תיקייה חדשה בשם "projects" שבה נשמור את העבודה העתידית שלנו.',
+                steps: [
+                    'השתמשו בפקודה <code class="code-font text-blue-400 font-bold key-term">mkdir projects</code> כדי ליצור תיקייה חדשה.',
+                    'לאחר מכן הריצו <code class="code-font text-blue-400 font-bold key-term">ls</code> כדי לוודא שהתיקייה אכן נוצרה בהצלחה.'
+                ],
+                hint: 'הפקודה mkdir דורשת ארגומנט - שם התיקייה שברצונך ליצור. במקרה זה: projects.',
+                solution: 'הקלידו בטרמינל: mkdir projects ולחצו אנטר.\nמנוע הלימוד ייקח זאת לתשומת ליבו וייצור את התיקייה במערכת הקבצים.',
+                validate: (history, fs) => {
+                    const userHome = fs.contents.home.contents.user;
+                    return userHome.contents['projects'] !== undefined && userHome.contents['projects'].type === 'dir';
+                }
+            },
+            {
+                title: 'ניווט לתיקיית הפרויקטים ויצירת קובץ קוד',
+                badge: 'משימה 3: שינוי ספריות ויצירת קובץ',
+                desc: 'כעת נעבור פיזית לתוך התיקייה החדשה שיצרנו באמצעות הפקודה cd (Change Directory), ולאחר מכן ניצור בפנים קובץ קוד Javascript ריק.',
+                steps: [
+                    'הקלידו <code class="code-font text-blue-400 font-bold key-term">cd projects</code> כדי להיכנס לתיקייה.',
+                    'השתמשו ב-<code class="code-font text-blue-400 font-bold key-term">touch index.js</code> כדי ליצור קובץ ריק חדש.',
+                    'הריצו <code class="code-font text-blue-400 font-bold key-term">pwd</code> כדי לאשר שהנתיב שלכם השתנה.'
+                ],
+                hint: 'זכרו להשתמש ב-cd כדי לשנות מיקום בתוך עץ התיקיות ולאחר מכן בפקודה touch ליצירת הקובץ.',
+                solution: '1. הקלידו cd projects ולחצו אנטר.\n2. הקלידו touch index.js ולחצו אנטר.\n3. בדקו שאתם שם על ידי pwd.',
+                validate: (history, fs, currentPath) => {
+                    const inProjects = currentPath.includes('projects');
+                    const userHome = fs.contents.home.contents.user;
+                    const hasFile = userHome.contents['projects'] && userHome.contents['projects'].contents['index.js'] !== undefined;
+                    return inProjects && hasFile;
+                }
+            },
+            {
+                title: 'כתיבת קוד ישירות מהטרמינל',
+                badge: 'משימה 4: כתיבה לתוך קובץ',
+                desc: 'ללא צורך בעורך גרפי, נשתמש בפקודה "echo" יחד עם מפעיל הפניית הפלט (">") כדי לכתוב שורת קוד פשוטה לתוך הקובץ index.js שיצרנו.',
+                steps: [
+                    'הקלידו <code class="code-font text-blue-400 font-bold key-term">echo "console.log(\'Hello Linux\')" > index.js</code> כדי לכתוב לקובץ.',
+                    'הציגו את תוכן הקובץ המעודכן בעזרת הפקודה <code class="code-font text-blue-400 font-bold key-term">cat index.js</code> כדי לאמת שהקוד נשמר בהצלחה.'
+                ],
+                hint: 'מפעיל ה- > מאפשר להפנות את פלט הפקודה echo ישירות לתוך הקובץ המבוקש.',
+                solution: 'הקלידו: echo "console.log(\'Hello Linux\')" > index.js ולחצו אנטר.\nלאחר מכן הריצו: cat index.js כדי לראות את התוצאה המודפסת בטרמינל.',
+                validate: (history, fs) => {
+                    const fileNode = fs.contents.home.contents.user.contents['projects']?.contents['index.js'];
+                    return fileNode && fileNode.content && fileNode.content.includes("console.log('Hello Linux')");
+                }
+            },
+            {
+                title: 'העברה ושינוי שם קובץ (mv)',
+                badge: 'משימה 5: פקודת mv',
+                desc: 'הפקודה mv משמשת גם להעברת קבצים למקום אחר וגם לשינוי שמם. כעת נשנה את שם קובץ הקוד שלנו מ-index.js ל-app.js.',
+                steps: [
+                    'ודאו שאתם בתיקיית projects (השתמשו ב-cd projects במידת הצורך).',
+                    'הריצו <code class="code-font text-blue-400 font-bold key-term">mv index.js app.js</code> כדי לשנות את שם הקובץ.',
+                    'הריצו <code class="code-font text-blue-400 font-bold key-term">ls</code> כדי לבדוק ש-index.js נעלם ו-app.js מופיע במקומו.'
+                ],
+                hint: 'פקודת mv מקבלת שני פרמטרים: [קובץ מקור] ואז [יעד/שם חדש]. רשמו: mv index.js app.js',
+                solution: 'הקלידו: mv index.js app.js ולחצו אנטר. הקובץ ישנה את שמו במערכת הקבצים הווירטואלית.',
+                validate: (history, fs) => {
+                    const projectsDir = fs.contents.home.contents.user.contents['projects'];
+                    return projectsDir && projectsDir.contents['app.js'] !== undefined && projectsDir.contents['index.js'] === undefined;
+                }
+            },
+            {
+                title: 'ניקיון קבצים מיותרים (rm)',
+                badge: 'משימה 6: מחיקה מוחלטת',
+                desc: 'במשימה זו, נלמד כיצד למחוק קבצים שאיננו צריכים עוד. נחזור לתיקיית הבית ונמחק קובץ טקסט ישן בשם "notes.txt" שיושב שם.',
+                steps: [
+                    'חזרו לתיקיית הבית בעזרת הפקודה <code class="code-font text-blue-400 font-bold key-term">cd ~</code>.',
+                    'השתמשו בפקודה <code class="code-font text-blue-400 font-bold key-term">rm notes.txt</code> כדי למחוק את קובץ ההערות הישן.',
+                    'הריצו <code class="code-font text-blue-400 font-bold key-term">ls</code> כדי לוודא שהוא אכן נמחק.'
+                ],
+                hint: 'הפקודה rm (Remove) מוחקת קבצים לצמיתות. שימו לב לחזור קודם לתיקיית הבית (cd ~) שבה נמצא notes.txt.',
+                solution: '1. הקלידו: cd ~ ולחצו אנטר.\n2. הקלידו: rm notes.txt ולחצו אנטר.',
+                validate: (history, fs) => {
+                    return fs.contents.home.contents.user.contents['notes.txt'] === undefined;
+                }
+            },
+            {
+                title: 'פתיחת משתמש חדש במערכת ומעבר אליו',
+                badge: 'משימה 7: ניהול משתמשים ו-Sudo 🛡️',
+                desc: 'כעת נלמד כיצד לפתוח משתמש חדש בלינוקס. מכיוון שמדובר בפעולה ניהולית רגישה, נקדים לה את הפקודה <code class="code-font text-amber-400">sudo</code>. לאחר מכן נתנסה במעבר למשתמש החדש באמצעות <code class="code-font text-amber-400">su</code>.',
+                steps: [
+                    'הריצו את הפקודה <code class="code-font text-blue-400 font-bold key-term">sudo adduser support</code> כדי לפתוח משתמש חדש בשם support.',
+                    'השתמשו בפקודה <code class="code-font text-blue-400 font-bold key-term">su support</code> כדי לעבור למשתמש החדש.',
+                    'הריצו את הפקודה <code class="code-font text-blue-400 font-bold key-term">whoami</code> כדי לוודא שהמערכת מזהה אתכם כמשתמש support החדש!'
+                ],
+                hint: 'משתמשים חדשים מתווספים על ידי adduser. השתמשו ב-sudo adduser support כדי לדמות את תהליך ההתקנה, ואז השתמשו ב-su support למעבר יוזרים.',
+                solution: '1. הקלידו: sudo adduser support\n2. הקלידו: su support\n3. הריצו: whoami כדי לאמת את המשתמש הנוכחי.',
+                validate: (history, fs) => {
+                    return state.users['support'] !== undefined && state.user === 'support';
+                }
+            }
+        ];
+
+        // Binary Quiz Dataset (50/50)
+        const binaryQuestions = [
+            {
+                q: "האם הפקודה rm מוחקת קבצים לצמיתות ללא מעבר בסל מיחזור/אשפה בלינוקס?",
+                opt1: "נכון (נמחק מיידית)",
+                opt2: "לא נכון (נכנס לאשפה)",
+                correct: 1,
+                explanation: "בלינוקס, פקודת rm מסירה את הקובץ ישירות ממערכת הקבצים ואינה מעבירה אותו לשום תיקיית אשפה."
+            },
+            {
+                q: "באיזו פקודה תבחר על מנת לחזור באופן מיידי לתיקיית הבית (Home Directory)?",
+                opt1: "cd ~",
+                opt2: "cd ..",
+                correct: 1,
+                explanation: "התו ~ (tilde) מייצג תמיד את ספריית הבית של המשתמש. cd .. מחזיר אותך ספרייה אחת למעלה."
+            },
+            {
+                q: "האם הפקודה ls מציגה כברירת מחדל גם קבצים מוסתרים (ששמם מתחיל בנקודה)?",
+                opt1: "כן, מציגה הכל",
+                opt2: "לא, נדרש דגל -a",
+                correct: 2,
+                explanation: "קבצים נסתרים בלינוקס מתחילים בנקודה וניתן להציג אותם רק על ידי הוספת הדגל -a (All)."
+            },
+            {
+                q: "איזו פקודה תשתמש כדי לזהות את שם המשתמש הפעיל כרגע בטרמינל?",
+                opt1: "whoami",
+                opt2: "pwd",
+                correct: 1,
+                explanation: "whoami מדפיס את שם המשתמש הנוכחי. pwd מדפיס את נתיב העבודה הנוכחי שלך במערכת."
+            },
+            {
+                q: "האם ניתן להשתמש בפקודה cp גם כדי לשנות שם של קובץ קיים?",
+                opt1: "לא, רק פקודת mv",
+                opt2: "כן, cp תומכת בכך",
+                correct: 1,
+                explanation: "פקודת cp יוצרת עותק חדש ומשאירה את הישן. לשינוי שם משתמשים בפקודה mv (Move)."
+            }
+        ];
+
+        // Fill in the Blank Questions Dataset
+        const fillQuestions = [
+            {
+                q: "כדי להציג את תוכן הקובץ text.txt ישירות על המסך, נשתמש בפקודה: <br><code class='code-font text-yellow-400 bg-slate-950 px-2 py-1 rounded inline-block dir-ltr mt-2'>[השלם] text.txt</code>",
+                answer: "cat",
+                hint: "ראשי תיבות של Concatenate",
+                explanation: "הפקודה cat משרשרת ומציגה את תוכן קובץ הטקסט על גבי הטרמינל."
+            },
+            {
+                q: "כדי ליצור תיקייה חדשה בשם 'projects', נשתמש בפקודה: <br><code class='code-font text-yellow-400 bg-slate-950 px-2 py-1 rounded inline-block dir-ltr mt-2'>[השלם] projects</code>",
+                answer: "mkdir",
+                hint: "ראשי תיבות של Make Directory",
+                explanation: "הפקודה mkdir יוצרת ספרייה או תיקייה חדשה בנתיב הנוכחי שבו אתה נמצא."
+            },
+            {
+                q: "כדי ליצור קובץ ריק חדש בשם 'app.js', נשתמש בפקודה: <br><code class='code-font text-yellow-400 bg-slate-950 px-2 py-1 rounded inline-block dir-ltr mt-2'>[השלם] app.js</code>",
+                answer: "touch",
+                hint: "הפקודה שמשמשת גם לעדכון זמני גישה",
+                explanation: "הפקודה touch יוצרת קובץ חדש וריק אם הוא לא קיים כרגע."
+            },
+            {
+                q: "כדי לכתוב את הטקסט 'Done' לתוך קובץ outcome.txt וליצור אותו, נשתמש בסימן המתאים: <br><code class='code-font text-yellow-400 bg-slate-950 px-2 py-1 rounded inline-block dir-ltr mt-2'>echo 'Done' [השלם] outcome.txt</code>",
+                answer: ">",
+                hint: "מפעיל הפנייה יחיד (גדול מ-)",
+                explanation: "הסימן > מפנה את הפלט של פקודת echo ודורס או יוצר את הקובץ עם המידע."
+            },
+            {
+                q: "כדי לחזור שלב אחד למעלה בעץ התיקיות, נשתמש ב: <br><code class='code-font text-yellow-400 bg-slate-950 px-2 py-1 rounded inline-block dir-ltr mt-2'>cd [השלם]</code>",
+                answer: "..",
+                hint: "שתי נקודות",
+                explanation: "שתי נקודות (..) מסמלות בלינוקס את ספריית האב (רמה אחת למעלה בספריות)."
+            }
+        ];
+
+        // Comprehensive Dictionary (Cheat Sheet) Data - 60+ Linux Commands
+        const dictionary = [
+            // Navigation
+            { cmd: 'pwd', translation: 'הצג נתיב נוכחי', category: 'navigation', syntax: 'pwd', desc: 'מדפיס את הנתיב המלא של התיקייה הנוכחית שבה אתה נמצא במערכת הקבצים.' },
+            { cmd: 'ls', translation: 'רשימת קבצים ותיקיות', category: 'navigation', syntax: 'ls [options] [path]', desc: 'מציג רשימה של קבצים ותיקיות במיקום המבוקש. דגלים נפוצים:\n-l : תצוגת רשימה מפורטת (הרשאות, גודל, תאריך).\n-a : הצגת קבצים מוסתרים (ששמם מתחיל בנקודה).' },
+            { cmd: 'cd', translation: 'שינוי תיקייה', category: 'navigation', syntax: 'cd [path]', desc: 'משנה את מיקום העבודה לתיקייה אחרת. שימוש מיוחד:\ncd .. : חזרה שלב אחד למעלה בעץ התיקיות.\ncd ~ : מעבר מהיר לתיקיית הבית.' },
+            { cmd: 'find', translation: 'חיפוש קבצים ותיקיות', category: 'navigation', syntax: 'find [path] -name "[filename]"', desc: 'חיפוש רקורסיבי בעץ התיקיות של קבצים לפי שם או מאפיינים אחרים.' },
+            { cmd: 'locate', translation: 'איתור מהיר של קובץ', category: 'navigation', syntax: 'locate [filename]', desc: 'חיפוש מהיר של נתיב קובץ מתוך אינדקס מובנה של המערכת (מהיר יותר מ-find).' },
+            { cmd: 'tree', translation: 'הצג מבנה תיקיות גרפי', category: 'navigation', syntax: 'tree [path]', desc: 'מציג את מבנה התיקיות והקבצים בצורת עץ גרפי נוח לקריאה.' },
+            { cmd: 'dirs', translation: 'הצג מחסנית נתיבים', category: 'navigation', syntax: 'dirs', desc: 'מציג את רשימת הספריות השמורות במחסנית הנתיבים הנוכחית.' },
+
+            // Manipulation & Files
+            { cmd: 'touch', translation: 'צור קובץ ריק', category: 'manipulation', syntax: 'touch [file_name]', desc: 'יוצר קובץ חדש וריק. אם הקובץ כבר קיים, הפקודה מעדכנת את זמן הגישה האחרון שלו מבלי לשנות את תוכנו.' },
+            { cmd: 'mkdir', translation: 'צור תיקייה חדשה', category: 'manipulation', syntax: 'mkdir [directory_name]', desc: 'יוצר תיקייה ריקה חדשה במיקום הנוכחי.' },
+            { cmd: 'rmdir', translation: 'מחק תיקייה ריקה', category: 'manipulation', syntax: 'rmdir [directory_name]', desc: 'מוחק תיקייה בתנאי שהיא ריקה לחלוטין מתוכן.' },
+            { cmd: 'cat', translation: 'הצג תוכן קובץ', category: 'manipulation', syntax: 'cat [file_name]', desc: 'מדפיס את תוכן קובץ הטקסט ישירות על גבי הטרמינל.' },
+            { cmd: 'echo', translation: 'הדפס טקסט או שמור לקובץ', category: 'manipulation', syntax: 'echo "[text]"', desc: 'מדפיס שורת טקסט למסך. ניתן להפנות את הטקסט לקובץ באמצעות מפעיל ההפניה:\necho "hello" > file.txt (יצירה/דריסה)' },
+            { cmd: 'rm', translation: 'מחק קובץ/תיקייה', category: 'manipulation', syntax: 'rm [options] [file_name]', desc: 'מוחק קבצים או ספריות. אזהרה: מחיקה בלינוקס היא סופית! דגלים נפוצים:\n-r : מחיקת תיקייה ותכולתה באופן רקורסיבי.\n-f : מחיקה בכוח ללא בקשת אישור.' },
+            { cmd: 'cp', translation: 'העתק קובץ/תיקייה', category: 'manipulation', syntax: 'cp [source] [destination]', desc: 'מעתיק קובץ או תיקייה ממיקום מקור ליעד חדש. להעתקת תיקייה שלמה משתמשים בדגל -r.' },
+            { cmd: 'mv', translation: 'העבר/שנה שם קובץ', category: 'manipulation', syntax: 'mv [source] [destination]', desc: 'משמש להעברת קבצים ותיקיות לנתיב אחר, או לשינוי שם קובץ קיים.' },
+            { cmd: 'grep', translation: 'חפש טקסט בקבצים', category: 'manipulation', syntax: 'grep "[pattern]" [file]', desc: 'מחפש מילה או תבנית מסוימת בתוך קבצי טקסט ומציג את השורות התואמות.' },
+            { cmd: 'nano', translation: 'עורך טקסט ידידותי', category: 'manipulation', syntax: 'nano [file_name]', desc: 'עורך טקסט קל ופשוט לשימוש ישירות בתוך מסך הטרמינל.' },
+            { cmd: 'vim', translation: 'עורך טקסט מתקדם', category: 'manipulation', syntax: 'vim [file_name]', desc: 'עורך טקסט חזק ומקצועי המועדף על מפתחים ומנהלי מערכת בעל מצבי עריכה שונים.' },
+            { cmd: 'head', translation: 'הצג תחילת קובץ', category: 'manipulation', syntax: 'head -n [lines] [file]', desc: 'מציג את השורות הראשונות של הקובץ (כברירת מחדל 10 שורות).' },
+            { cmd: 'tail', translation: 'הצג סוף קובץ', category: 'manipulation', syntax: 'tail -n [lines] [file]', desc: 'מציג את השורות האחרונות של הקובץ. דגל פופולרי:\n-f : מעקב דינמי והצגה בזמן אמת של שורות שמתווספות (למשל לצפייה בלוגים).' },
+            { cmd: 'less', translation: 'קרא קובץ בדפדוף', category: 'manipulation', syntax: 'less [file_name]', desc: 'מאפשר לקרוא קבצי טקסט ארוכים תוך כדי תנועה למעלה ולמטה באמצעות המקלדת.' },
+            { cmd: 'tar', translation: 'ניהול ארכיונים (כיווץ/חילוץ)', category: 'manipulation', syntax: 'tar -czvf archive.tar.gz [folder]', desc: 'משמש לאיחוד קבצים רבים לארכיון אחד או לחילוצם. דגלים:\n-c : ליצור ארכיון חדש.\n-x : לחלץ ארכיון קיים.' },
+            { cmd: 'gzip', translation: 'כיווץ קבצים', category: 'manipulation', syntax: 'gzip [file]', desc: 'מכווץ קובץ יחיד לפורמט gz ומקטין את נפחו.' },
+            { cmd: 'zip', translation: 'יצירת קובץ Zip', category: 'manipulation', syntax: 'zip archive.zip [files]', desc: 'יוצר קובץ ארכיון מכווץ בפורמט ZIP הפופולרי.' },
+
+            // System & Info
+            { cmd: 'whoami', translation: 'שם משתמש פעיל', category: 'system', syntax: 'whoami', desc: 'מדפיס את שם המשתמש המחובר כעת לטרמינל.' },
+            { cmd: 'id', translation: 'הצג מזהי משתמש', category: 'system', syntax: 'id [username]', desc: 'מציג את מזהה המשתמש (UID), מזהה הקבוצה (GID) והקבוצות אליהן הוא משתייך.' },
+            { cmd: 'uname', translation: 'פרטי מערכת הפעלה', category: 'system', syntax: 'uname -a', desc: 'מציג מידע כללי על ליבת מערכת ההפעלה (Kernel) וגרסת הלינוקס שברשותך.' },
+            { cmd: 'hostname', translation: 'שם המחשב/שרת', category: 'system', syntax: 'hostname', desc: 'מציג או מגדיר את שם המארח (hostname) של המחשב ברשת.' },
+            { cmd: 'date', translation: 'הצג תאריך ושעה', category: 'system', syntax: 'date', desc: 'מציג את התאריך והשעה הנוכחיים של השרת/המערכת.' },
+            { cmd: 'cal', translation: 'הצג לוח שנה', category: 'system', syntax: 'cal', desc: 'מציג לוח שנה פשוט של החודש הנוכחי ישירות במסך הטרמינל.' },
+            { cmd: 'uptime', translation: 'זמן פעילות השרת', category: 'system', syntax: 'uptime', desc: 'מציג כמה זמן המערכת פועלת ברציפות מאז ההדלקה האחרונה, מספר משתמשים ועומס ממוצע.' },
+            { cmd: 'free', translation: 'הצג ניצול זיכרון RAM', category: 'system', syntax: 'free -m', desc: 'מציג את כמות זיכרון ה-RAM הפנוי והמשומש במערכת (הדגל -m מציג בפורמט מגה-בייט).' },
+            { cmd: 'df', translation: 'הצג שטח דיסק פנוי', category: 'system', syntax: 'df -h', desc: 'מציג את ניצול שטח האחסון של הדיסקים השונים במערכת. מומלץ להשתמש בדגל -h לקריאה קלה.' },
+            { cmd: 'du', translation: 'הצג נפח תיקיות וקבצים', category: 'system', syntax: 'du -sh [path]', desc: 'מציג את השטח שתיקייה או קובץ ספציפיים תופסים על גבי הדיסק.' },
+            { cmd: 'ps', translation: 'הצג תהליכים פעילים', category: 'system', syntax: 'ps aux', desc: 'מציג צילום מצב של התהליכים (Processes) הפעילים במערכת כרגע.' },
+            { cmd: 'top', translation: 'מנהל המשימות', category: 'system', syntax: 'top', desc: 'מציג בזמן אמת את תהליכי המערכת הפעילים, צריכת המעבד (CPU) והזיכרון (RAM).' },
+            { cmd: 'htop', translation: 'מנהל משימות ויזואלי', category: 'system', syntax: 'htop', desc: 'גרסה משופרת, צבעונית ואינטראקטיבית של top (דורש התקנה לרוב).' },
+            { cmd: 'kill', translation: 'עצירת תהליך לפי מזהה', category: 'system', syntax: 'kill [PID]', desc: 'שולח אות עצירה לתהליך ספציפי במערכת על פי מספר ה-PID שלו.' },
+            { cmd: 'killall', translation: 'עצירת תהליכים לפי שם', category: 'system', syntax: 'killall [process_name]', desc: 'עוצר את כל התהליכים הפעילים הנושאים שם מסוים (למשל killall chrome).' },
+            { cmd: 'history', translation: 'היסטוריית פקודות', category: 'system', syntax: 'history', desc: 'מציג רשימה ממוספרת של פקודות קודמות שהוקלדו על ידי המשתמש בטרמינל.' },
+            { cmd: 'clear', translation: 'נקה את המסך', category: 'system', syntax: 'clear', desc: 'מנקה את כל היסטוריית הטקסט בטרמינל ומציג מסך נקי לעבודה (קיצור דרך במקלדת: Ctrl + L).' },
+            { cmd: 'alias', translation: 'יצירת קיצור דרך לפקודה', category: 'system', syntax: 'alias [name]="[command]"', desc: 'יוצר שם מקוצר או כינוי לפקודה מורכבת במערכת.' },
+
+            // Permissions & Security
+            { cmd: 'chmod', translation: 'שינוי הרשאות קובץ', category: 'permissions', syntax: 'chmod [permissions] [file]', desc: 'משנה את הרשאות הקריאה (r), כתיבה (w) והרצה (x) של קבצים ותיקיות.\nלדוגמה: chmod 755 script.sh' },
+            { cmd: 'chown', translation: 'שינוי בעלים של קובץ', category: 'permissions', syntax: 'chown [user]:[group] [file]', desc: 'משנה את המשתמש או קבוצת המשתמשים שהם הבעלים הרשמיים של הקובץ.' },
+            { cmd: 'sudo', translation: 'הרצה כמנהל מערכת (Sudo)', category: 'permissions', syntax: 'sudo [command]', desc: 'מאפשר למשתמש מורשה להריץ פקודות עם הרשאות מנהל מערכת (root).' },
+            { cmd: 'su', translation: 'החלפת משתמש פעיל', category: 'permissions', syntax: 'su [username]', desc: 'מאפשר להחליף את זהות המשתמש הפעיל בטרמינל למשתמש אחר (ללא פרמטר יעבור ל-root).' },
+            { cmd: 'passwd', translation: 'שינוי או הגדרת סיסמה', category: 'permissions', syntax: 'passwd [username]', desc: 'משנה את סיסמת המשתמש הנוכחי או של משתמש אחר במערכת (במידה ומריצים כ-sudo).' },
+            { cmd: 'useradd', translation: 'פתיחת משתמש (בסיסי)', category: 'permissions', syntax: 'useradd [options] [username]', desc: 'פקודה בסיסית ליצירת משתמש חדש בלינוקס.' },
+            { cmd: 'adduser', translation: 'פתיחת משתמש (אינטראקטיבי)', category: 'permissions', syntax: 'sudo adduser [username]', desc: 'כלי ידידותי ואינטראקטיבי ליצירת משתמש חדש, הכולל הגדרת סיסמה, תיקיית בית ופרטים נוספים.' },
+            { cmd: 'userdel', translation: 'מחיקת משתמש', category: 'permissions', syntax: 'userdel -r [username]', desc: 'מוחק משתמש מהמערכת. הדגל -r דואג למחוק גם את תיקיית הבית שלו.' },
+            { cmd: 'groups', translation: 'הצגת קבוצות משתמש', category: 'permissions', syntax: 'groups [username]', desc: 'מדפיס את רשימת הקבוצות אליהן משתייך המשתמש המבוקש.' },
+
+            // Networking
+            { cmd: 'ping', translation: 'בדיקת תקשורת למארח', category: 'networking', syntax: 'ping [host]', desc: 'שולח חבילות בדיקה לשרת או כתובת IP כדי לבדוק האם הוא זמין ומהי מהירות התקשורת אליו.' },
+            { cmd: 'ifconfig', translation: 'הצגת כרטיסי רשת IP', category: 'networking', syntax: 'ifconfig', desc: 'מציג את פרטי כרטיסי הרשת המחוברים למחשב, כולל כתובות ה-IP המקומיות (במערכות חדשות הוחלף בפקודה: ip a).' },
+            { cmd: 'ip', translation: 'ניהול רשת מתקדם', category: 'networking', syntax: 'ip addr show', desc: 'כלי מודרני רב עוצמה להצגה וניהול של כתובות IP, ניתובים וכרטיסי רשת.' },
+            { cmd: 'curl', translation: 'פנייה לכתובות אינטרנט API', category: 'networking', syntax: 'curl [URL]', desc: 'כלי להעברת נתונים מ/אל שרתים, משמש בעיקר לבדיקת ממשקי API או הורדת תכנים מהרשת.' },
+            { cmd: 'wget', translation: 'הורדת קבצים מהרשת', category: 'networking', syntax: 'wget [URL]', desc: 'מוריד קבצים ישירות מהאינטרנט ושומר אותם בתיקייה הנוכחית.' },
+            { cmd: 'ssh', translation: 'התחברות מרחוק מוצפנת', category: 'networking', syntax: 'ssh [user]@[host]', desc: 'מאפשר להתחבר בבטחה ובאופן מוצפן לשורת הפקודה של שרת מרוחק.' },
+            { cmd: 'scp', translation: 'העתקת קבצים מאובטחת', category: 'networking', syntax: 'scp [file] [user]@[host]:[path]', desc: 'מעתיק קבצים בצורה מאובטחת בין מחשבים שונים ברשת על גבי פרוטוקול SSH.' },
+
+            // Packages
+            { cmd: 'apt', translation: 'ניהול חבילות (Ubuntu/Debian)', category: 'packages', syntax: 'sudo apt install [package]', desc: 'הכלי המודרני לניהול תוכנות וחבילות בהפצות מבוססות דביאן ואובונטו. תומך ב-update, upgrade, install ו-remove.' },
+            { cmd: 'apt-get', translation: 'מנהל חבילות ותיק', category: 'packages', syntax: 'sudo apt-get update', desc: 'כלי מסורתי ויציב לניהול חבילות המהווה את הבסיס למערכת apt.' },
+            { cmd: 'dpkg', translation: 'התקנת קבצי .deb מקומיים', category: 'packages', syntax: 'sudo dpkg -i [package.deb]', desc: 'מנהל החבילות הבסיסי של דביאן, משמש להתקנה ישירה של קבצי התקנה מקומיים ללא תלות במאגרי הרשת.' },
+            { cmd: 'dnf', translation: 'ניהול חבילות (Fedora/RedHat)', category: 'packages', syntax: 'sudo dnf install [package]', desc: 'מנהל החבילות המודרני של הפצות פדורה ורד-האט המחליף את כלי ה-yum הישן.' }
+        ];
+
+        // --- Virtual File System Path Resolution Helpers ---
+        function resolvePath(pathStr) {
+            if (!pathStr) return [...state.currentPath];
+            
+            let targetPath = [];
+            if (pathStr.startsWith('/')) {
+                targetPath = ['/'];
+                const segments = pathStr.split('/').filter(p => p.length > 0);
+                targetPath.push(...segments);
+            } else if (pathStr === '~' || pathStr.startsWith('~/')) {
+                // Map to active user home
+                const homeDir = state.users[state.user]?.home || '/home/user';
+                targetPath = homeDir.split('/').filter(p => p.length > 0);
+                targetPath.unshift('/');
+                
+                if (pathStr.startsWith('~/')) {
+                    const segments = pathStr.substring(2).split('/').filter(p => p.length > 0);
+                    targetPath.push(...segments);
+                }
+            } else {
+                targetPath = [...state.currentPath];
+                const segments = pathStr.split('/').filter(p => p.length > 0);
+                for (const segment of segments) {
+                    if (segment === '.') {
+                        continue;
+                    } else if (segment === '..') {
+                        if (targetPath.length > 1) {
+                            targetPath.pop();
+                        }
+                    } else {
+                        targetPath.push(segment);
+                    }
+                }
+            }
+            return targetPath;
+        }
+
+        function getNodeByPath(pathArr) {
+            let node = state.fs;
+            for (let i = 1; i < pathArr.length; i++) {
+                if (node.contents && node.contents[pathArr[i]]) {
+                    node = node.contents[pathArr[i]];
+                } else {
+                    return null;
+                }
+            }
+            return node;
+        }
+
+        function getDisplayPath() {
+            const homePath = state.users[state.user]?.home || `/home/user`;
+            const currentPathStr = '/' + state.currentPath.slice(1).join('/');
+            if (currentPathStr === homePath) return '~';
+            if (currentPathStr.startsWith(homePath + '/')) {
+                return '~' + currentPathStr.substring(homePath.length);
+            }
+            return currentPathStr;
+        }
+
+        // --- Simulated Command Processor ---
+        const simulatedCommands = {
+            'pwd': () => '/' + state.currentPath.slice(1).join('/'),
+            'whoami': () => state.user,
+            'date': () => new Date().toString(),
+            'clear': (args, fullCmd, termId) => {
+                document.getElementById(`${termId}-history`).innerHTML = '';
+                return null;
+            },
+            'ls': (args) => {
+                const isLong = args.includes('-la') || args.includes('-l') || args.includes('-al');
+                const pathArg = args.find(arg => !arg.startsWith('-'));
+                const targetPath = pathArg ? resolvePath(pathArg) : [...state.currentPath];
+                const currDir = getNodeByPath(targetPath);
+                
+                if (!currDir || currDir.type !== 'dir') return `bash: ls: cannot access '${pathArg || ''}': No such directory`;
+                const items = Object.keys(currDir.contents || {});
+
+                if (items.length === 0) return '';
+
+                if (isLong) {
+                    let output = `total ${items.length * 4}\n`;
+                    if (args.includes('-a') || args.includes('-la') || args.includes('-al')) {
+                        output += `drwxr-xr-x 2 ${state.user} staff 4096 May 28 12:00 .\n`;
+                        output += `drwxr-xr-x 3 ${state.user} staff 4096 May 28 12:00 ..\n`;
+                    }
+                    items.sort().forEach(item => {
+                        const node = currDir.contents[item];
+                        const isDir = node.type === 'dir';
+                        const perms = isDir ? 'drwxr-xr-x' : '-rw-r--r--';
+                        const size = isDir ? '4096' : (node.content ? node.content.length : '0');
+                        const color = isDir ? '#60a5fa' : '#f1f5f9';
+                        output += `<span class="code-font">${perms} 1 ${state.user} staff ${size.padStart(5)} May 28 12:00 <span style="color: ${color}; font-weight: bold;">${item}</span></span>\n`;
+                    });
+                    return output;
+                } else {
+                    return items.sort().map(item => {
+                        const isDir = currDir.contents[item].type === 'dir';
+                        const color = isDir ? 'text-blue-400 font-bold' : 'text-slate-200';
+                        return `<span class="${color}">${item}</span>`;
+                    }).join('   ');
+                }
+            },
+            'cd': (args) => {
+                const target = args[0];
+                const resolved = resolvePath(target);
+                const node = getNodeByPath(resolved);
+                if (node && node.type === 'dir') {
+                    state.currentPath = resolved;
+                    return '';
+                } else {
+                    return `bash: cd: ${target || ''}: No such directory`;
+                }
+            },
+            'mkdir': (args) => {
+                if (args.length === 0) return 'mkdir: missing operand';
+                const name = args[0];
+                const currDir = getNodeByPath(state.currentPath);
+                if (currDir.contents[name]) {
+                    return `mkdir: cannot create directory '${name}': File exists`;
+                }
+                currDir.contents[name] = { type: 'dir', contents: {} };
+                return '';
+            },
+            'touch': (args) => {
+                if (args.length === 0) return 'touch: missing file operand';
+                const name = args[0];
+                const currDir = getNodeByPath(state.currentPath);
+                if (!currDir.contents[name]) {
+                    currDir.contents[name] = { type: 'file', content: '' };
+                }
+                return '';
+            },
+            'cat': (args) => {
+                if (args.length === 0) return '';
+                const name = args[0];
+                const currDir = getNodeByPath(state.currentPath);
+                if (!currDir.contents[name]) {
+                    return `cat: ${name}: No such file or directory`;
+                }
+                if (currDir.contents[name].type === 'dir') {
+                    return `cat: ${name}: Is a directory`;
+                }
+                return currDir.contents[name].content || '(קובץ ריק)';
+            },
+            'echo': (args, fullCmd) => {
+                const redirMatch = fullCmd.match(/>\s*([^\s]+)$/);
+                if (redirMatch) {
+                    const fileName = redirMatch[1];
+                    let text = fullCmd.substring(5, fullCmd.lastIndexOf('>')).trim();
+                    if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+                        text = text.slice(1, -1);
+                    }
+                    const currDir = getNodeByPath(state.currentPath);
+                    currDir.contents[fileName] = { type: 'file', content: text };
+                    return '';
+                }
+
+                let text = args.join(' ');
+                if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+                    text = text.slice(1, -1);
+                }
+                return text;
+            },
+            'mv': (args) => {
+                if (args.length < 2) return 'mv: missing file operand';
+                const src = args[0];
+                const dest = args[1];
+                const currDir = getNodeByPath(state.currentPath);
+
+                if (!currDir.contents[src]) {
+                    return `mv: cannot stat '${src}': No such file or directory`;
+                }
+
+                const nodeToMove = currDir.contents[src];
+                delete currDir.contents[src];
+                currDir.contents[dest] = nodeToMove;
+                return '';
+            },
+            'cp': (args) => {
+                if (args.length < 2) return 'cp: missing file operand';
+                const src = args[0];
+                const dest = args[1];
+                const currDir = getNodeByPath(state.currentPath);
+
+                if (!currDir.contents[src]) {
+                    return `cp: cannot stat '${src}': No such file or directory`;
+                }
+
+                const original = currDir.contents[src];
+                currDir.contents[dest] = {
+                    type: original.type,
+                    content: original.content || '',
+                    contents: original.contents ? { ...original.contents } : {}
+                };
+                return '';
+            },
+            'rm': (args) => {
+                if (args.length === 0) return 'rm: missing operand';
+                const target = args.find(arg => !arg.startsWith('-'));
+                const isRecursive = args.includes('-r') || args.includes('-rf') || args.includes('-fr');
+
+                if (!target) return '';
+                const currDir = getNodeByPath(state.currentPath);
+
+                if (!currDir.contents[target]) {
+                    return `rm: cannot remove '${target}': No such file or directory`;
+                }
+
+                if (currDir.contents[target].type === 'dir' && !isRecursive) {
+                    return `rm: cannot remove '${target}': Is a directory`;
+                }
+
+                delete currDir.contents[target];
+                return '';
+            },
+            'sudo': (args, fullCmd) => {
+                if (args.length === 0) return 'usage: sudo [command]';
+                const sudoCmd = args[0];
+                const sudoArgs = args.slice(1);
+                
+                // Switch user entirely (sudo su)
+                if (sudoCmd === 'su') {
+                    const targetUser = sudoArgs[0] || 'root';
+                    return simulatedCommands['su']([targetUser]);
+                }
+                
+                // Allow simulation of adduser
+                if (simulatedCommands[sudoCmd]) {
+                    return simulatedCommands[sudoCmd](sudoArgs, fullCmd.substring(5).trim());
+                }
+                return `sudo: ${sudoCmd}: command not found`;
+            },
+            'adduser': (args) => {
+                if (args.length === 0) return 'adduser: Only one or two names allowed.';
+                const newUser = args[0];
+                if (state.users[newUser]) {
+                    return `adduser: The user \`${newUser}' already exists.`;
+                }
+                
+                // Add to user database
+                state.users[newUser] = { groups: [newUser], home: `/home/${newUser}` };
+                
+                // Update /etc/passwd contents
+                const etcNode = getNodeByPath(['/', 'etc']);
+                if (etcNode && etcNode.contents['passwd']) {
+                    etcNode.contents['passwd'].content += `\n${newUser}:x:1001:1001:${newUser}:/home/${newUser}:/bin/bash`;
+                }
+
+                // Create home directory inside the virtual system
+                const homeNode = getNodeByPath(['/', 'home']);
+                if (homeNode && homeNode.contents) {
+                    homeNode.contents[newUser] = { type: 'dir', contents: {} };
+                }
+                
+                return `Adding user \`${newUser}' ...
+Adding new group \`${newUser}' (1001) ...
+Adding new user \`${newUser}' (1001) with group \`${newUser}' ...
+Creating home directory \`/home/${newUser}' ...
+Copying files from \`/etc/skel' ...
+passwd: password updated successfully`;
+            },
+            'su': (args) => {
+                const targetUser = args[0] || 'root';
+                if (!state.users[targetUser]) {
+                    return `su: user ${targetUser} does not exist`;
+                }
+                state.user = targetUser;
+                
+                // Redirect user to their respective home directory
+                const homeDir = state.users[targetUser].home;
+                state.currentPath = homeDir.split('/').filter(p => p.length > 0);
+                state.currentPath.unshift('/');
+                
+                // Synchronize interface prompts
+                const label = `${state.user}@${state.host}`;
+                document.getElementById('prompt-user-host').textContent = label;
+                document.getElementById('exercise-prompt-user-host').textContent = label;
+                
+                return `Switched to user: ${targetUser}. Welcome!`;
+            },
+            'chmod': (args) => {
+                if (args.length < 2) return 'chmod: missing operand';
+                return `הרשאות שונו בהצלחה! (מדמה שינוי ל-${args[0]} על ${args[1]})`;
+            },
+            'grep': (args) => {
+                if (args.length < 2) return 'grep: missing pattern or file';
+                const pattern = args[0].replace(/['"]/g, '');
+                const fileName = args[1];
+                const currDir = getNodeByPath(state.currentPath);
+                
+                if (!currDir.contents[fileName]) {
+                    return `grep: ${fileName}: No such file or directory`;
+                }
+                
+                const content = currDir.contents[fileName].content || '';
+                const lines = content.split('\n');
+                const matchedLines = lines.filter(line => line.includes(pattern));
+                
+                if (matchedLines.length === 0) return '';
+                return matchedLines.map(line => `<span class="text-red-400 font-bold">${pattern}</span>${line.replace(pattern, '')}`).join('\n');
+            },
+            'help': () => {
+                return `רשימת פקודות זמינות בסימולטור:
+  pwd     - הצג נתיב עבודה נוכחי
+  ls      - הצג רשימת קבצים ותיקיות (למשל: ls -la)
+  cd      - שנה תיקייה (למשל: cd /home, cd ..)
+  mkdir   - צור תיקייה חדשה
+  touch   - צור קובץ ריק חדש
+  cat     - קרא תוכן קובץ טקסט
+  echo    - הדפס או שמור טקסט לקובץ (למשל: echo "hello" > a.txt)
+  mv      - שינוי שם או העברת קובץ (למשל: mv test.txt new.txt)
+  cp      - העתק קובץ (למשל: cp a.txt b.txt)
+  rm      - מחק קובץ או תיקייה (למשל: rm a.txt, rm -rf folder)
+  adduser - פתיחת משתמש חדש במערכת (דורש sudo)
+  su      - מעבר למשתמש אחר (למשל: su support, su root)
+  whoami  - הצג שם משתמש פעיל
+  clear   - נקה את מסך הטרמינל`;
+            }
+        };
+
+        // --- Execute Command Engine ---
+        function executeCommand(rawInput, termId) {
+            const input = rawInput.trim();
+            if (!input) return;
+
+            // Save in state history
+            state.commandHistory.push(input);
+            state.historyIndex = state.commandHistory.length;
+
+            const parts = input.split(' ').filter(p => p.length > 0);
+            const cmdName = parts[0].toLowerCase();
+            const args = parts.slice(1);
+
+            // Construct visual echo
+            const echoEl = document.createElement('div');
+            echoEl.className = 'flex items-start gap-1 text-slate-300 mb-1';
+            echoEl.innerHTML = `
+                <span class="text-emerald-400 font-bold shrink-0">${state.user}@${state.host}</span>:<span class="text-blue-400 font-bold shrink-0">${getDisplayPath()}</span><span class="font-bold shrink-0">$</span>
+                <span class="text-white ml-1 font-bold">${input}</span>
+            `;
+            document.getElementById(`${termId}-history`).appendChild(echoEl);
+
+            // Execute action
+            let outputText = '';
+            if (simulatedCommands[cmdName]) {
+                try {
+                    const result = simulatedCommands[cmdName](args, input, termId);
+                    if (result !== null) {
+                        outputText = result;
+                    }
+                } catch (e) {
+                    outputText = `bash: system crash simulating command: ${cmdName}`;
+                    console.error(e);
+                }
+            } else {
+                outputText = `bash: ${cmdName}: command not found (הקלידו 'help' לרשימת פקודות נתמכות)`;
+            }
+
+            // Append Output
+            if (outputText) {
+                const outEl = document.createElement('div');
+                outEl.className = 'mb-2 leading-relaxed text-slate-300 whitespace-pre-wrap';
+                outEl.innerHTML = outputText;
+                document.getElementById(`${termId}-history`).appendChild(outEl);
+            }
+
+            // Sync prompt paths across both terminals
+            document.getElementById('terminal-path').textContent = getDisplayPath();
+            document.getElementById('exercise-terminal-path').textContent = getDisplayPath();
+
+            // Clear inputs
+            document.getElementById(`${termId}-input`).value = '';
+
+            // Auto-scroll
+            const container = document.getElementById(`${termId}-body`);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // --- Terminal inputs event listeners ---
+        function setupTerminalInput(inputId, termId) {
+            const inputEl = document.getElementById(inputId);
+            inputEl.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    executeCommand(this.value, termId);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (state.historyIndex > 0) {
+                        state.historyIndex--;
+                        this.value = state.commandHistory[state.historyIndex];
+                    }
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (state.historyIndex < state.commandHistory.length - 1) {
+                        state.historyIndex++;
+                        this.value = state.commandHistory[state.historyIndex];
+                    } else {
+                        state.historyIndex = state.commandHistory.length;
+                        this.value = '';
+                    }
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const val = this.value.trim();
+                    const cmdParts = val.split(' ');
+                    if (cmdParts.length === 1) {
+                        const matches = Object.keys(simulatedCommands).filter(c => c.startsWith(val));
+                        if (matches.length === 1) {
+                            this.value = matches[0] + ' ';
+                        }
+                    } else {
+                        const lastPart = cmdParts[cmdParts.length - 1];
+                        const currDir = getNodeByPath(state.currentPath);
+                        const matches = Object.keys(currDir.contents || {}).filter(f => f.startsWith(lastPart));
+                        if (matches.length === 1) {
+                            cmdParts[cmdParts.length - 1] = matches[0];
+                            this.value = cmdParts.join(' ');
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- Navigation Logic ---
+        window.switchTab = function(tabId) {
+            playClickSound();
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('text-slate-400');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`btn-tab-${tabId}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-blue-600', 'text-white');
+
+            if (tabId === 'terminal') {
+                setTimeout(focusTerminal, 50);
+            } else if (tabId === 'exercises') {
+                setTimeout(focusExerciseTerminal, 50);
+                loadChallenge(state.activeChallengeIndex);
+            } else if (tabId === 'quiz') {
+                resetAndInitQuiz();
+            }
+        };
+
+        function showToast(message, isSuccess = true) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = message;
+            
+            toast.className = `toast fixed bottom-6 left-6 px-5 py-3 rounded-xl shadow-2xl flex items-center gap-2 transform transition-all duration-300 z-50 ${
+                isSuccess ? 'bg-emerald-600' : 'bg-red-600'
+            }`;
+            
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        window.quickPaste = function(commandText) {
+            const termInput = document.getElementById('terminal-input');
+            termInput.value = commandText;
+            termInput.focus();
+            showToast('הפקודה הודבקה בטרמינל!');
+        };
+
+        window.clearTerminal = function() {
+            document.getElementById('terminal-history').innerHTML = '';
+            showToast('הטרמינל נקי!');
+        };
+
+        window.focusTerminal = function() {
+            document.getElementById('terminal-input').focus();
+        };
+
+        window.focusExerciseTerminal = function() {
+            document.getElementById('exercise-terminal-input').focus();
+        };
+
+        // --- Challenges Logic ---
+        window.loadChallenge = function(index) {
+            state.activeChallengeIndex = index;
+            const challenge = challenges[index];
+
+            document.getElementById('challenge-badge').textContent = challenge.badge;
+            document.getElementById('challenge-title').textContent = challenge.title;
+            document.getElementById('challenge-desc').innerHTML = challenge.desc;
+
+            const stepsList = document.getElementById('challenge-steps');
+            stepsList.innerHTML = '';
+            challenge.steps.forEach(step => {
+                const li = document.createElement('li');
+                li.innerHTML = step;
+                stepsList.appendChild(li);
+            });
+
+            document.getElementById('hint-box').classList.add('hidden');
+            document.getElementById('solution-box').classList.add('hidden');
+            document.getElementById('hint-text').textContent = challenge.hint;
+            document.getElementById('solution-text').innerHTML = challenge.solution;
+
+            const completed = state.completedChallenges[index];
+            const descEl = document.getElementById('challenge-status-desc');
+            if (completed) {
+                descEl.innerHTML = '<span class="text-emerald-400 font-bold"><i class="fas fa-check-double"></i> המשימה הושלמה בהצלחה!</span>';
+            } else {
+                descEl.textContent = 'בצע את שלבי המשימה למעלה בטרמינל, ולאחר מכן לחץ על כפתור הבדיקה.';
+            }
+
+            document.querySelectorAll('.challenge-item').forEach((btn, i) => {
+                btn.className = `challenge-item w-full flex items-center justify-between p-3 rounded-xl text-right transition-all ${
+                    i === index ? 'bg-slate-800 border border-blue-500/30' : 'bg-slate-950 border border-slate-800 hover:bg-slate-800/50'
+                }`;
+            });
+        };
+
+        window.toggleHint = function() {
+            const hintBox = document.getElementById('hint-box');
+            hintBox.classList.toggle('hidden');
+        };
+
+        window.toggleSolution = function() {
+            const solBox = document.getElementById('solution-box');
+            solBox.classList.toggle('hidden');
+        };
+
+        window.validateCurrentChallenge = function() {
+            const index = state.activeChallengeIndex;
+            const challenge = challenges[index];
+
+            const isPassed = challenge.validate(state.commandHistory, state.fs, state.currentPath);
+
+            if (isPassed) {
+                state.completedChallenges[index] = true;
+                playSuccessSound();
+
+                const completedCount = state.completedChallenges.filter(v => v === true).length;
+                document.getElementById('badge-progress').textContent = `${completedCount}/7`;
+                
+                const statusIcon = document.getElementById(`challenge-status-${index}`);
+                statusIcon.className = 'fas fa-check-circle text-emerald-400';
+
+                document.getElementById('challenge-status-desc').innerHTML = '<span class="text-emerald-400 font-bold"><i class="fas fa-trophy ml-1"></i> מדהים! המערכת אימתה שעמדת בהצלחה בכל היעדים!</span>';
+                showToast('משימה הושלמה! כל הכבוד!', true);
+                
+                const challengeBtn = document.getElementById(`challenge-item-${index}`);
+                challengeBtn.querySelector('span:nth-child(2)').className = 'text-sm text-emerald-400 font-medium block';
+            } else {
+                showToast('אופס, נראה שהיעדים עדיין לא הושלמו. נסה שוב או היעזר ברמז!', false);
+                document.getElementById('challenge-status-desc').innerHTML = '<span class="text-red-400 font-bold"><i class="fas fa-exclamation-triangle"></i> לא נמצאו השינויים הנדרשים. ודא שהרצת את כל הפקודות בטרמינל.</span>';
+            }
+        };
+
+        // --- Dictionary Logic ---
+        function populateDictionary() {
+            const grid = document.getElementById('dictionary-grid');
+            grid.innerHTML = '';
+
+            dictionary.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'glass-panel p-5 rounded-2xl flex flex-col justify-between hover:border-slate-700 transition-all shadow-md group';
+                card.setAttribute('data-category', item.category);
+                card.setAttribute('data-cmd', item.cmd);
+                card.setAttribute('data-translation', item.translation);
+
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="code-font text-blue-400 font-bold text-lg">${item.cmd}</span>
+                            <span class="text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-md font-medium">${getCategoryLabel(item.category)}</span>
+                        </div>
+                        <h4 class="text-white font-bold text-sm mb-3">${item.translation}</h4>
+                        <div class="bg-slate-950 p-2.5 rounded-lg text-left dir-ltr mb-3 border border-slate-900">
+                            <code class="code-font text-slate-300 text-xs">${item.syntax}</code>
+                        </div>
+                        <p class="text-slate-400 text-xs leading-relaxed whitespace-pre-line">${item.desc}</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center">
+                        <button onclick="quickPaste('${item.cmd}')" class="text-blue-500 hover:text-blue-400 text-[11px] font-bold flex items-center gap-1 transition-colors">
+                            <i class="fas fa-paste"></i>
+                            הדבק בטרמינל
+                        </button>
+                        <button onclick="copyRawToClipboard('${item.cmd}')" class="text-slate-400 hover:text-white text-[11px] font-medium flex items-center gap-1 transition-colors">
+                            <i class="far fa-copy"></i>
+                            העתק פקודה
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function getCategoryLabel(cat) {
+            switch(cat) {
+                case 'navigation': return 'ניווט וספריות';
+                case 'manipulation': return 'ניהול קבצים וטקסט';
+                case 'system': return 'מערכת ומידע';
+                case 'permissions': return 'הרשאות ואבטחה';
+                case 'networking': return 'רשת ואינטרנט';
+                case 'packages': return 'חבילות והתקנות';
+                default: return 'כללי';
+            }
+        }
+
+        window.copyRawToClipboard = function(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('הפקודה הועתקה ללוח העבודה!');
+        };
+
+        window.filterDictionary = function() {
+            const searchVal = document.getElementById('dict-search').value.toLowerCase();
+            const cards = document.querySelectorAll('#dictionary-grid > div');
+
+            cards.forEach(card => {
+                const cmd = card.getAttribute('data-cmd').toLowerCase();
+                const trans = card.getAttribute('data-translation').toLowerCase();
+                if (cmd.includes(searchVal) || trans.includes(searchVal)) {
+                    card.classList.remove('hidden');
+                } else {
+                    card.classList.add('hidden');
+                }
+            });
+        };
+
+        window.filterDictCategory = function(cat) {
+            document.querySelectorAll('.dict-cat-btn').forEach(btn => {
+                btn.className = 'dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 transition-all';
+            });
+
+            event.target.className = 'dict-cat-btn px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition-all';
+
+            const cards = document.querySelectorAll('#dictionary-grid > div');
+            cards.forEach(card => {
+                const cardCat = card.getAttribute('data-category');
+                if (cat === 'all' || cardCat === cat) {
+                    card.classList.remove('hidden');
+                } else {
+                    card.classList.add('hidden');
+                }
+            });
+        };
+
+        // --- Interactive Quiz Logic ---
+        function resetAndInitQuiz() {
+            state.binaryScore = 0;
+            state.fillScore = 0;
+            state.currentBinaryIndex = 0;
+            state.currentFillIndex = 0;
+            
+            updateQuizScores();
+            loadBinaryQuestion();
+            loadFillQuestion();
+        }
+
+        function updateQuizScores() {
+            document.getElementById('binary-score').textContent = `${state.binaryScore}/${binaryQuestions.length}`;
+            document.getElementById('fill-score').textContent = `${state.fillScore}/${fillQuestions.length}`;
+        }
+
+        function loadBinaryQuestion() {
+            state.hasAnsweredBinary = false;
+            const index = state.currentBinaryIndex;
+            
+            if (index >= binaryQuestions.length) {
+                document.getElementById('binary-q-num').textContent = "הסתיים!";
+                document.getElementById('binary-question-text').innerHTML = `💡 סיימת את חידון ה-50/50 בהצלחה!<br>הניקוד שלך הוא: <strong class="text-blue-400 text-xl">${state.binaryScore} מתוך ${binaryQuestions.length}</strong>`;
+                document.getElementById('binary-options-container').classList.add('hidden');
+                document.getElementById('binary-feedback-box').classList.add('hidden');
+                document.getElementById('btn-next-binary').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('binary-options-container').classList.remove('hidden');
+            const q = binaryQuestions[index];
+            document.getElementById('binary-q-num').textContent = `שאלה ${index + 1} מתוך ${binaryQuestions.length}`;
+            document.getElementById('binary-question-text').textContent = q.q;
+            
+            const opt1Btn = document.getElementById('binary-opt-1');
+            const opt2Btn = document.getElementById('binary-opt-2');
+
+            opt1Btn.className = "p-4 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white rounded-xl text-sm font-semibold transition-all text-right flex justify-between items-center w-full";
+            opt2Btn.className = "p-4 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white rounded-xl text-sm font-semibold transition-all text-right flex justify-between items-center w-full";
+            
+            opt1Btn.innerHTML = `<span>${q.opt1}</span><i class="far fa-circle text-slate-600"></i>`;
+            opt2Btn.innerHTML = `<span>${q.opt2}</span><i class="far fa-circle text-slate-600"></i>`;
+
+            document.getElementById('binary-feedback-box').classList.add('hidden');
+            document.getElementById('btn-next-binary').classList.add('hidden');
+        }
+
+        window.answerBinary = function(choice) {
+            if (state.hasAnsweredBinary) return;
+            state.hasAnsweredBinary = true;
+
+            const index = state.currentBinaryIndex;
+            const q = binaryQuestions[index];
+            const isCorrect = choice === q.correct;
+
+            if (isCorrect) {
+                state.binaryScore++;
+                playSuccessSound();
+                showToast("תשובה נכונה! כל הכבוד!", true);
+            } else {
+                showToast("תשובה שגויה. לא נורא, לומדים!", false);
+            }
+
+            const opt1Btn = document.getElementById('binary-opt-1');
+            const opt2Btn = document.getElementById('binary-opt-2');
+
+            if (q.correct === 1) {
+                opt1Btn.className = "p-4 bg-emerald-950/40 border border-emerald-500 text-emerald-300 rounded-xl text-sm font-bold text-right flex justify-between items-center w-full";
+                opt1Btn.innerHTML = `<span>${q.opt1}</span><i class="fas fa-check-circle text-emerald-400"></i>`;
+                opt2Btn.className = "p-4 bg-slate-950 border border-slate-850 text-slate-600 rounded-xl text-sm font-medium text-right flex justify-between items-center w-full opacity-60";
+            } else {
+                opt2Btn.className = "p-4 bg-emerald-950/40 border border-emerald-500 text-emerald-300 rounded-xl text-sm font-bold text-right flex justify-between items-center w-full";
+                opt2Btn.innerHTML = `<span>${q.opt2}</span><i class="fas fa-check-circle text-emerald-400"></i>`;
+                opt1Btn.className = "p-4 bg-slate-950 border border-slate-850 text-slate-600 rounded-xl text-sm font-medium text-right flex justify-between items-center w-full opacity-60";
+            }
+
+            if (!isCorrect) {
+                const badBtn = choice === 1 ? opt1Btn : opt2Btn;
+                const optText = choice === 1 ? q.opt1 : q.opt2;
+                badBtn.className = "p-4 bg-red-950/40 border border-red-500 text-red-300 rounded-xl text-sm font-bold text-right flex justify-between items-center w-full";
+                badBtn.innerHTML = `<span>${optText}</span><i class="fas fa-times-circle text-red-400"></i>`;
+            }
+
+            const feedbackBox = document.getElementById('binary-feedback-box');
+            feedbackBox.classList.remove('hidden');
+            if (isCorrect) {
+                feedbackBox.className = "p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs leading-relaxed mb-4 text-emerald-300";
+                document.getElementById('binary-feedback-title').innerHTML = "<i class='fas fa-check-circle'></i> נכון מאוד!";
+            } else {
+                feedbackBox.className = "p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-xs leading-relaxed mb-4 text-red-300";
+                document.getElementById('binary-feedback-title').innerHTML = "<i class='fas fa-exclamation-circle'></i> טעות קלה...";
+            }
+            document.getElementById('binary-feedback-text').textContent = q.explanation;
+
+            updateQuizScores();
+            document.getElementById('btn-next-binary').classList.remove('hidden');
+            document.getElementById('btn-next-binary').style.display = 'flex';
+        };
+
+        window.nextBinary = function() {
+            state.currentBinaryIndex++;
+            loadBinaryQuestion();
+        };
+
+        function loadFillQuestion() {
+            state.hasAnsweredFill = false;
+            const index = state.currentFillIndex;
+
+            if (index >= fillQuestions.length) {
+                document.getElementById('fill-q-num').textContent = "הסתיים!";
+                document.getElementById('fill-question-html').innerHTML = `🎉 מזל טוב! סיימת את חידון השלמת הפקודות!<br>הניקוד שלך הוא: <strong class="text-emerald-400 text-xl">${state.fillScore} מתוך ${fillQuestions.length}</strong>`;
+                document.getElementById('fill-input').classList.add('hidden');
+                document.getElementById('btn-check-fill').classList.add('hidden');
+                document.getElementById('fill-feedback-box').classList.add('hidden');
+                document.getElementById('btn-next-fill').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('fill-input').classList.remove('hidden');
+            document.getElementById('btn-check-fill').classList.remove('hidden');
+            document.getElementById('fill-input').value = "";
+            document.getElementById('fill-input').disabled = false;
+
+            const q = fillQuestions[index];
+            document.getElementById('fill-q-num').textContent = `שאלה ${index + 1} מתוך ${fillQuestions.length}`;
+            document.getElementById('fill-question-html').innerHTML = q.q;
+
+            document.getElementById('fill-feedback-box').classList.add('hidden');
+            document.getElementById('fill-hint-text').classList.add('hidden');
+            document.getElementById('fill-hint-text').textContent = q.hint;
+            document.getElementById('btn-next-fill').classList.add('hidden');
+        }
+
+        window.toggleFillHint = function() {
+            const hintText = document.getElementById('fill-hint-text');
+            hintText.classList.toggle('hidden');
+        };
+
+        window.checkFillAnswer = function() {
+            if (state.hasAnsweredFill) return;
+            
+            const userInput = document.getElementById('fill-input').value.trim().toLowerCase();
+            if (!userInput) {
+                showToast("אנא הקלד פקודה להשלמה", false);
+                return;
+            }
+
+            state.hasAnsweredFill = true;
+            document.getElementById('fill-input').disabled = true;
+
+            const index = state.currentFillIndex;
+            const q = fillQuestions[index];
+            const isCorrect = userInput === q.answer.toLowerCase();
+
+            if (isCorrect) {
+                state.fillScore++;
+                playSuccessSound();
+                showToast("השלמה מדויקת ומצוינת!", true);
+            } else {
+                showToast(`שגוי. התשובה הנכונה היא: ${q.answer}`, false);
+            }
+
+            const feedbackBox = document.getElementById('fill-feedback-box');
+            feedbackBox.classList.remove('hidden');
+            if (isCorrect) {
+                feedbackBox.className = "p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs leading-relaxed mb-4 text-emerald-300";
+                document.getElementById('fill-feedback-title').innerHTML = "<i class='fas fa-check-circle'></i> מעולה, קוד תקין!";
+            } else {
+                feedbackBox.className = "p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-xs leading-relaxed mb-4 text-red-300";
+                document.getElementById('fill-feedback-title').innerHTML = `<i class='fas fa-exclamation-circle'></i> שגוי (היה צריך לכתוב: ${q.answer})`;
+            }
+            document.getElementById('fill-feedback-text').textContent = q.explanation;
+
+            updateQuizScores();
+            document.getElementById('btn-next-fill').classList.remove('hidden');
+            document.getElementById('btn-next-fill').style.display = 'flex';
+        };
+
+        window.nextFill = function() {
+            state.currentFillIndex++;
+            loadFillQuestion();
+        };
+
+        // --- Init ---
+        window.onload = function() {
+            setupTerminalInput('terminal-input', 'terminal');
+            setupTerminalInput('exercise-terminal-input', 'exercise-terminal');
+            populateDictionary();
+            focusTerminal();
+
+            document.getElementById('fill-input').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    checkFillAnswer();
+                }
+            });
+        };
+    </script>
+</body>
+</html>
